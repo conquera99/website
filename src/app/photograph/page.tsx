@@ -1,18 +1,36 @@
-import Link from 'next/link';
+import { Gallery } from 'components/gallery';
+import { PageIntro } from 'components/page-intro';
+import { photography } from 'content/site';
+import { pageMetadata } from 'lib/metadata';
+import { photos } from 'lib/photos';
 
-import Photograph from 'components/ui/photograph';
+const years = photos
+  .map((photo) => photo.year)
+  .filter((year): year is number => year !== null)
+  .sort((a, b) => a - b);
+const span = years.length > 1 ? `${years[0]}–${years[years.length - 1]}` : String(years[0] ?? '');
+// Most-used camera first.
+const usage = new Map<string, number>();
+for (const camera of photos.map((photo) => photo.camera).filter(Boolean)) {
+  usage.set(camera, (usage.get(camera) ?? 0) + 1);
+}
+const cameras = [...usage.keys()].sort((a, b) => (usage.get(b) ?? 0) - (usage.get(a) ?? 0));
+
+export const metadata = pageMetadata('Photographs', photography.lede);
 
 const Page = () => {
   return (
-    <div className="flex items-center flex-col justify-center h-screen p-8 gap-4">
-      <div className="text-center">
-        <h1 className="text-6xl font-light">Photography Gallery</h1>
-        <div className="font-extralight flex gap-4 justify-center mt-2">
-          <Link href="/">Back</Link>
-        </div>
+    <main id="main" className="page">
+      <PageIntro
+        index="02 — Photography"
+        title="Photographs."
+        lede={photography.lede}
+        meta={[`${photos.length} frames`, span, cameras.join(' & ')].join(' · ')}
+      />
+      <div className="container gallery-wrap">
+        <Gallery photos={photos} />
       </div>
-      <Photograph />
-    </div>
+    </main>
   );
 };
 
