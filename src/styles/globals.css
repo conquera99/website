@@ -771,6 +771,319 @@
 }
 
 /* ---------------------------------------------------------------------------
+   Lens
+   A wireframe lens built from CSS 3D transforms: a ring of aperture stops
+   that turns, an iris of nine blades that opens and closes with it, and, deep
+   inside, a blurred photograph. No 3D library: every animation moves
+   `transform` only, on the compositor. It sits below the first screen, so
+   none of this touches what the browser counts as the largest paint.
+--------------------------------------------------------------------------- */
+
+@keyframes lens-tumble {
+  from {
+    transform: rotateX(34deg) rotateY(-24deg) rotateZ(-6deg);
+  }
+  to {
+    transform: rotateX(46deg) rotateY(24deg) rotateZ(6deg);
+  }
+}
+
+/* Turning the aperture ring opens and closes the iris. */
+@keyframes lens-turn {
+  from {
+    transform: rotateZ(-38deg);
+  }
+  to {
+    transform: rotateZ(38deg);
+  }
+}
+
+@keyframes lens-iris {
+  from {
+    transform: rotate(calc(var(--a) + 16deg));
+  }
+  to {
+    transform: rotate(calc(var(--a) + 68deg));
+  }
+}
+
+/* Undo the strip's turn about the strip's pin, then turn about the blade's
+   own pin (the middle of its bottom edge). */
+@keyframes lens-blade {
+  from {
+    transform: translate(var(--pjx), var(--pjy)) rotate(calc((var(--aj) + 16deg) * -1))
+      translate(calc(var(--pjx) * -1), calc(var(--pjy) * -1)) translate(50%, 100%)
+      rotate(calc(var(--ai) + 16deg)) translate(-50%, -100%);
+  }
+  to {
+    transform: translate(var(--pjx), var(--pjy)) rotate(calc((var(--aj) + 68deg) * -1))
+      translate(calc(var(--pjx) * -1), calc(var(--pjy) * -1)) translate(50%, 100%)
+      rotate(calc(var(--ai) + 68deg)) translate(-50%, -100%);
+  }
+}
+
+@keyframes lens-drift {
+  from {
+    transform: scale(1.08) rotate(-4deg);
+  }
+  to {
+    transform: scale(1.24) rotate(5deg);
+  }
+}
+
+@layer components {
+  .lens {
+    --size: clamp(220px, 26vw, 340px);
+    --lens-line: color-mix(in srgb, var(--fg) 22%, transparent);
+    --lens-edge: color-mix(in srgb, var(--fg) 48%, transparent);
+    --lens-text: color-mix(in srgb, var(--fg) 72%, transparent);
+    --lens-fill: color-mix(in srgb, var(--fg) 3%, transparent);
+    --lens-blade-1: color-mix(in srgb, var(--fg) 17%, var(--bg));
+    --lens-blade-2: color-mix(in srgb, var(--fg) 11%, var(--bg));
+    --lens-blade-3: color-mix(in srgb, var(--fg) 4%, var(--bg));
+    position: relative;
+    z-index: 1;
+    width: var(--size);
+    height: var(--size);
+    font-size: calc(var(--size) / 20);
+    perspective: 64em;
+  }
+
+  .lens__tilt,
+  .lens__scene,
+  .lens__barrel {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+  }
+
+  /* Leans towards the pointer; the variables are set by the component. */
+  .lens__tilt {
+    transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform 0.9s var(--easing-out);
+  }
+
+  /* Out of view, the component switches everything off. */
+  .lens[data-offscreen] *,
+  .lens[data-offscreen] *::before,
+  .lens[data-offscreen] *::after {
+    animation-play-state: paused;
+  }
+
+  .lens__scene {
+    transform: rotateX(40deg) rotateY(-8deg) rotateZ(-4deg);
+    animation: lens-tumble 28s ease-in-out infinite alternate;
+  }
+
+  .lens__barrel {
+    animation: lens-turn 9s ease-in-out infinite alternate;
+  }
+
+  /* One flat panel of the barrel, stood up on the rim of a circle. Its
+     height runs along the barrel's depth, its width along the rim. It keeps
+     its label in the same 3D space, so the label can hide its back face. */
+  .lens__segment {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 3.24em;
+    height: 5.2em;
+    margin: -2.6em 0 0 -1.62em;
+    border-block: 1px solid var(--lens-line);
+    background: var(--lens-fill);
+    transform: rotateZ(var(--a)) translateY(9.05em) rotateX(-90deg);
+    transform-style: preserve-3d;
+  }
+
+  .lens__stop {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--lens-text);
+    /* The stops on the far side of the ring would read upside down. */
+    backface-visibility: hidden;
+  }
+
+  .lens__tick {
+    width: 1px;
+    height: 0.7em;
+    background: var(--lens-line);
+  }
+
+  .lens__back,
+  .lens__face {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+  }
+
+  .lens__back {
+    border: 1px solid var(--lens-line);
+    transform: translateZ(-2.6em);
+  }
+
+  /* The photograph inside, out of focus. */
+  .lens__glass {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 14.4em;
+    height: 14.4em;
+    margin: -7.2em;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--bg);
+    transform: translateZ(-2.2em);
+  }
+
+  .lens__picture {
+    position: absolute;
+    inset: -8%;
+    background: var(--blur) center / cover no-repeat;
+    filter: blur(5px);
+    transform: scale(1.16);
+    animation: lens-drift 12s ease-in-out infinite alternate;
+  }
+
+  /* A soft highlight, so the glass reads as glass. */
+  .lens__spark {
+    position: absolute;
+    left: 18%;
+    top: 12%;
+    width: 34%;
+    height: 26%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(255 255 255 / 0.2), transparent);
+    filter: blur(3px);
+  }
+
+  .lens__iris {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 14.4em;
+    height: 14.4em;
+    margin: -7.2em;
+    overflow: hidden;
+    border-radius: 50%;
+    transform: translateZ(2.3em);
+  }
+
+  /* A blade and the strip that clips it. Both are four times the iris radius
+     wide, so they always reach across it. The strip turns about the middle of
+     its top edge; the blade about the middle of its bottom edge. */
+  .lens__clip {
+    position: absolute;
+    width: 28.8em;
+    height: 14.4em;
+    overflow: hidden;
+    transform-origin: 50% 0;
+    transform: rotate(calc(var(--a) + 42deg));
+    animation: lens-iris 9s ease-in-out infinite alternate;
+  }
+
+  /* Lit from the aperture: lighter along its edge, darker towards the rim. */
+  .lens__blade {
+    position: absolute;
+    width: 28.8em;
+    height: 14.4em;
+    border-bottom: 1px solid var(--lens-edge);
+    background: linear-gradient(
+      to top,
+      var(--lens-blade-1),
+      var(--lens-blade-2) 38%,
+      var(--lens-blade-3)
+    );
+    transform-origin: 0 0;
+    transform: translate(var(--pjx), var(--pjy)) rotate(calc((var(--aj) + 42deg) * -1))
+      translate(calc(var(--pjx) * -1), calc(var(--pjy) * -1)) translate(50%, 100%)
+      rotate(calc(var(--ai) + 42deg)) translate(-50%, -100%);
+    animation: lens-blade 9s ease-in-out infinite alternate;
+  }
+
+  .lens__blade--alt {
+    background: linear-gradient(to top, var(--lens-blade-2), var(--lens-blade-3) 55%);
+  }
+
+  /* The front plate: a ring around the iris with a scale of ticks. */
+  .lens__face {
+    background: radial-gradient(
+      circle closest-side,
+      transparent 0 80%,
+      var(--lens-blade-2) 80% 99.4%,
+      var(--lens-edge) 99.4%
+    );
+    transform: translateZ(2.6em);
+  }
+
+  .lens__face::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: repeating-conic-gradient(var(--lens-line) 0 0.5deg, transparent 0.5deg 5deg);
+    mask: radial-gradient(circle closest-side, transparent 0 86%, #000 86% 92%, transparent 92%);
+  }
+
+  .lens__face::after {
+    content: '';
+    position: absolute;
+    inset: 1.6em;
+    border: 1px solid var(--lens-edge);
+    border-radius: 50%;
+  }
+
+  /* Home: the lens joins the two practices. */
+  .focus {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    padding-block: clamp(0.5rem, 3vw, 2rem) clamp(3rem, 9vw, 7rem);
+  }
+
+  .focus__ends {
+    position: absolute;
+    inset-inline: var(--gutter);
+    top: 50%;
+    translate: 0 -50%;
+    display: flex;
+    justify-content: space-between;
+    background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+  }
+
+  .focus__ends .label {
+    padding-inline: 0 1rem;
+    background: var(--bg);
+  }
+
+  .focus__ends .label:last-child {
+    padding-inline: 1rem 0;
+  }
+
+  @media (max-width: 767px) {
+    .focus {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      padding-block: 0 clamp(3rem, 9vw, 5rem);
+    }
+
+    .focus__ends {
+      position: static;
+      translate: none;
+      background: none;
+    }
+
+    .lens {
+      align-self: center;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
    Lightbox
 --------------------------------------------------------------------------- */
 

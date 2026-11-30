@@ -25,6 +25,8 @@ export const home = {
     photo: pick('DSCF3246-2'),
     alt: 'A boatwoman with a red paper parasol on still, misty water',
   } satisfies Featured,
+  // Seen, out of focus, through the aperture of the 3D lens.
+  lens: pick('DSCF2807-2'),
   featured: [
     {
       photo: pick('DSCF3472-2'),

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { Arrow } from 'components/icons';
+import { Lens } from 'components/lens';
 import { PhotoImage } from 'components/photo-image';
 import { Reveal } from 'components/reveal';
 import { developer, home, identity } from 'content/site';
@@ -52,6 +53,14 @@ const Page = () => {
         <p className="hero__intro fade-up" style={stagger(3)}>
           {home.intro}
         </p>
+      </section>
+
+      <section className="container focus" aria-label="Software and photography">
+        <div className="focus__ends">
+          <span className="label">Software</span>
+          <span className="label">Photography</span>
+        </div>
+        <Lens photo={home.lens} />
       </section>
 
       <section aria-labelledby="explore">
