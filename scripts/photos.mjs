@@ -1,35 +1,57 @@
 #!/usr/bin/env node
-// Indexes every photo under public/images, newest first, so the site can
-// reserve the right space before an image loads, fade in from a tiny
-// placeholder and show how a frame was captured. Only a whitelist of EXIF tags
-// is read: no GPS, and no timestamp beyond the year.
+// Turns the photographs in `photos/` into what the site serves, and indexes
+// them, newest first, so a page can reserve the right space before an image
+// loads, fade in from a tiny placeholder and show how a frame was captured.
 //
-//   node scripts/photos.mjs           skip when nothing changed
-//   node scripts/photos.mjs --force   rebuild the manifest
-import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+//   photos/          originals: large, and kept out of git
+//   public/images/   web copies: at most 2560px on the long edge, WebP, no
+//                    metadata; committed, so the site builds without the
+//                    originals
+//
+// Only a whitelist of EXIF tags is read from an original: no GPS, and no
+// timestamp beyond the year.
+//
+//   node scripts/photos.mjs           convert only what changed
+//   node scripts/photos.mjs --force   convert everything
+//
+// With no originals to hand (a fresh clone, a CI build) it leaves the
+// committed copies and the index alone.
+import { mkdir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import exifreader from 'exifreader';
 import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SOURCE_DIR = path.join(root, 'public', 'images');
+const SOURCE_DIR = path.join(root, 'photos');
+const OUTPUT_DIR = path.join(root, 'public', 'images');
 const MANIFEST = path.join(root, 'src', 'content', 'photos.generated.json');
-const OG_DIR = path.join(root, 'public', 'og');
+const PREVIEW = path.join(root, 'public', 'og', 'home.jpg');
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg']);
+
+const LONG_EDGE = 2560;
+const WEBP = { quality: 80, effort: 6, preset: 'picture' };
 
 // Link-preview card (1200x630). 'south' keeps the photographer's mark, which
 // sits near the bottom edge of every frame.
-const OG = { source: 'DSCF3085-2.jpg', width: 1200, height: 630, position: 'south' };
+const PREVIEW_PHOTO = { id: 'DSCF3085-2', width: 1200, height: 630, position: 'south' };
 
-// Bump when the manifest's shape or ordering changes, so an index built by an
-// older version of this script is rebuilt.
-const VERSION = 1;
+// Bump when the copies or the index change in shape, so work done by an older
+// version of this script is redone.
+const VERSION = 2;
 
 const BRANDS = { FUJIFILM: 'Fujifilm', NIKON: 'Nikon', CANON: 'Canon', SONY: 'Sony' };
 
 const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+const exists = (file) =>
+  stat(file).then(
+    () => true,
+    () => false,
+  );
+
+// `photos/a/b.jpg` becomes `public/images/a/b.webp`, served at `/images/a/b.webp`.
+const outputName = (name) => name.replace(/\.[^.]+$/, '.webp');
+const outputFile = (name) => path.join(OUTPUT_DIR, outputName(name));
 
 async function listPhotos(dir, prefix = '') {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -39,8 +61,8 @@ async function listPhotos(dir, prefix = '') {
       files.push(...(await listPhotos(path.join(dir, entry.name), `${prefix}${entry.name}/`)));
     } else if (IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       const file = path.join(dir, entry.name);
-      const { size } = await stat(file);
-      files.push({ file, name: `${prefix}${entry.name}`, size });
+      const { size, mtimeMs } = await stat(file);
+      files.push({ file, name: `${prefix}${entry.name}`, size, modified: mtimeMs });
     }
   }
   return files.sort((a, b) => natural(a.name, b.name));
@@ -115,90 +137,159 @@ function readExif(buffer, name) {
   };
 }
 
-async function describe(photo) {
-  const buffer = await readFile(photo.file);
-  const { width, height } = await sharp(buffer, { failOn: 'none' }).metadata();
-
-  // A ~10px thumbnail is enough for the blurred placeholder and costs ~100 bytes.
-  const blurWidth = width >= height ? 12 : 8;
-  const blur = await sharp(buffer, { failOn: 'none' })
+// Upright, no larger than LONG_EDGE, and with nothing but pixels left in it.
+const convert = (photo) =>
+  sharp(photo.file, { failOn: 'none' })
     .rotate()
-    .resize(blurWidth, Math.max(1, Math.round((blurWidth * height) / width)), { fit: 'fill' })
+    .resize({ width: LONG_EDGE, height: LONG_EDGE, fit: 'inside', withoutEnlargement: true })
+    .webp(WEBP)
+    .toFile(outputFile(photo.name));
+
+async function describe(photo, size, original) {
+  // A ~10px thumbnail is enough for the blurred placeholder and costs ~100 bytes.
+  const blurWidth = size.width >= size.height ? 12 : 8;
+  const blur = await sharp(original, { failOn: 'none' })
+    .rotate()
+    .resize(blurWidth, Math.max(1, Math.round((blurWidth * size.height) / size.width)), {
+      fit: 'fill',
+    })
     .webp({ quality: 20 })
     .toBuffer();
 
   const stem = path.posix.basename(photo.name).replace(/\.[^.]+$/, '');
   return {
     id: stem.replace(/\s+/g, '-'),
-    src: encodeURI(`/images/${photo.name}`),
-    width,
-    height,
+    src: encodeURI(`/images/${outputName(photo.name)}`),
+    width: size.width,
+    height: size.height,
     blur: `data:image/webp;base64,${blur.toString('base64')}`,
-    ...readExif(buffer, photo.name),
+    ...readExif(original, photo.name),
+    // How to tell whether this copy is still up to date.
+    original: { name: photo.name, size: photo.size, modified: photo.modified },
   };
 }
 
-async function buildOpenGraphImage(photos) {
-  const source = photos.find((photo) => path.basename(photo.name) === OG.source);
-  if (!source) {
-    console.warn(`photos: skipped link-preview image, ${OG.source} not found`);
+const isCurrent = (photo, entry) =>
+  entry?.original?.name === photo.name &&
+  entry.original.size === photo.size &&
+  entry.original.modified === photo.modified;
+
+async function buildPreview(photos) {
+  const photo = photos.find((candidate) => candidate.id === PREVIEW_PHOTO.id);
+  if (!photo) {
+    console.warn(`photos: skipped link-preview image, ${PREVIEW_PHOTO.id} not found`);
     return false;
   }
-  await mkdir(OG_DIR, { recursive: true });
-  await sharp(source.file, { failOn: 'none' })
-    .rotate()
-    .resize(OG.width, OG.height, { fit: 'cover', position: OG.position })
+  await mkdir(path.dirname(PREVIEW), { recursive: true });
+  await sharp(path.join(OUTPUT_DIR, decodeURI(photo.src).replace(/^\/images\//, '')))
+    .resize(PREVIEW_PHOTO.width, PREVIEW_PHOTO.height, {
+      fit: 'cover',
+      position: PREVIEW_PHOTO.position,
+    })
     .jpeg({ quality: 82, mozjpeg: true })
-    .toFile(path.join(OG_DIR, 'home.jpg'));
+    .toFile(PREVIEW);
   return true;
 }
 
 function serialize(manifest) {
   // One photo per line keeps the generated file reviewable.
   const lines = manifest.photos.map((photo) => `    ${JSON.stringify(photo)}`);
-  return `{\n  "version": ${manifest.version},\n  "signature": "${manifest.signature}",\n  "photos": [\n${lines.join(',\n')}\n  ]\n}\n`;
+  return `{\n  "version": ${manifest.version},\n  "photos": [\n${lines.join(',\n')}\n  ]\n}\n`;
+}
+
+const readIndex = () => readFile(MANIFEST, 'utf8').then(JSON.parse, () => null);
+
+// No originals: a fresh clone or CI. The committed copies are all there is.
+async function withoutOriginals(index) {
+  if (!index) {
+    console.error(
+      `photos: no photographs in ${path.relative(root, SOURCE_DIR)} and no index to fall back on`,
+    );
+    process.exit(1);
+  }
+  const missing = [];
+  for (const photo of index.photos) {
+    const file = path.join(OUTPUT_DIR, decodeURI(photo.src).replace(/^\/images\//, ''));
+    if (!(await exists(file))) missing.push(photo.src);
+  }
+  if (missing.length > 0) {
+    console.warn(
+      `photos: ${missing.length} of ${index.photos.length} indexed photographs are missing from ` +
+        `${path.relative(root, OUTPUT_DIR)}; the originals are in ${path.relative(root, SOURCE_DIR)}, which is not in git`,
+    );
+  }
+  if (!(await exists(PREVIEW))) await buildPreview(index.photos);
 }
 
 async function main() {
   const started = Date.now();
-  const photos = await listPhotos(SOURCE_DIR);
-  if (photos.length === 0) {
-    console.error(`photos: no images found in ${path.relative(root, SOURCE_DIR)}`);
-    process.exit(1);
+  const photos = await listPhotos(SOURCE_DIR).catch(() => []);
+  const index = await readIndex();
+  const previewReady = await exists(PREVIEW);
+  if (photos.length === 0) return withoutOriginals(index);
+
+  const force = process.argv.includes('--force');
+  const previous = new Map(
+    (index?.version === VERSION ? index.photos : []).map((photo) => [photo.original?.name, photo]),
+  );
+  const unchanged =
+    !force &&
+    index?.photos.length === photos.length &&
+    previewReady &&
+    (
+      await Promise.all(
+        photos.map(async (photo) =>
+          Boolean(
+            isCurrent(photo, previous.get(photo.name)) && (await exists(outputFile(photo.name))),
+          ),
+        ),
+      )
+    ).every(Boolean);
+  if (unchanged) return;
+
+  await mkdir(OUTPUT_DIR, { recursive: true });
+  const manifest = { version: VERSION, photos: [] };
+  let converted = 0;
+  for (const photo of photos) {
+    const entry = previous.get(photo.name);
+    if (!force && isCurrent(photo, entry) && (await exists(outputFile(photo.name)))) {
+      manifest.photos.push(entry);
+      continue;
+    }
+    await mkdir(path.dirname(outputFile(photo.name)), { recursive: true });
+    const size = await convert(photo);
+    manifest.photos.push(await describe(photo, size, await readFile(photo.file)));
+    converted++;
   }
-
-  // Name + size, not mtime, so a fresh checkout on CI does not rebuild.
-  const signature = createHash('sha1')
-    .update(photos.map((photo) => `${photo.name}:${photo.size}`).join('|'))
-    .digest('hex');
-  const preview = path.join(OG_DIR, 'home.jpg');
-
-  if (!process.argv.includes('--force')) {
-    const [current, previewReady] = await Promise.all([
-      readFile(MANIFEST, 'utf8').then(
-        (text) => JSON.parse(text),
-        () => null,
-      ),
-      stat(preview).then(
-        (s) => s.size > 0,
-        () => false,
-      ),
-    ]);
-    if (current?.version === VERSION && current?.signature === signature && previewReady) return;
-  }
-
-  const manifest = { version: VERSION, signature, photos: [] };
-  for (const photo of photos) manifest.photos.push(await describe(photo));
   // Newest first, like a photographer would hang them.
   manifest.photos.sort((a, b) => (b.year ?? 0) - (a.year ?? 0) || natural(a.id, b.id));
-  await buildOpenGraphImage(photos);
+
+  // Copies the previous index listed that no original produces any more.
+  const produced = new Set(photos.map((photo) => outputName(photo.name)));
+  const removed = [];
+  for (const photo of index?.photos ?? []) {
+    const name = decodeURI(photo.src).replace(/^\/images\//, '');
+    if (produced.has(name)) continue;
+    if (
+      await unlink(path.join(OUTPUT_DIR, name)).then(
+        () => true,
+        () => false,
+      )
+    )
+      removed.push(name);
+  }
+
+  await buildPreview(manifest.photos);
   await mkdir(path.dirname(MANIFEST), { recursive: true });
   await writeFile(MANIFEST, serialize(manifest));
 
-  const blurBytes = manifest.photos.reduce((sum, photo) => sum + photo.blur.length, 0);
+  const bytes = (
+    await Promise.all(manifest.photos.map((photo) => stat(outputFile(photo.original.name))))
+  ).reduce((sum, file) => sum + file.size, 0);
   console.log(
-    `photos: indexed ${manifest.photos.length} photos ` +
-      `(${(blurBytes / 1024).toFixed(1)} KB of placeholders, ${Date.now() - started} ms)`,
+    `photos: ${manifest.photos.length} photographs in ${path.relative(root, OUTPUT_DIR)} ` +
+      `(${(bytes / 1048576).toFixed(1)} MB): ${converted} converted, ` +
+      `${manifest.photos.length - converted} unchanged, ${removed.length} removed, ${Date.now() - started} ms`,
   );
 }
 

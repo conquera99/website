@@ -12,13 +12,13 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-| Script                    | What it does                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------ |
-| `npm run dev`             | Development server. Runs the photo indexer first (a no-op unless the photographs changed). |
-| `npm run build` / `start` | Production build and server. Also runs the photo indexer first.                            |
-| `npm run photos`          | Forces the photo index and link-preview image to be rebuilt.                               |
-| `npm run lint`            | ESLint (flat config in `eslint.config.mjs`).                                               |
-| `npm run typecheck`       | TypeScript.                                                                                |
+| Script                    | What it does                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------- |
+| `npm run dev`             | Development server. Converts any new or changed photograph first.            |
+| `npm run build` / `start` | Production build and server. Also converts new or changed photographs first. |
+| `npm run photos`          | Reconverts every photograph from its original.                               |
+| `npm run lint`            | ESLint (flat config in `eslint.config.mjs`).                                 |
+| `npm run typecheck`       | TypeScript.                                                                  |
 
 ## Where things live
 
@@ -30,11 +30,19 @@ Open [http://localhost:3000](http://localhost:3000).
 | `src/components/`          | Header, footer, the photograph primitive, the gallery and its lightbox, and the 3D lens on the home page.   |
 | `src/app/`                 | The three pages: `/`, `/developer`, `/photograph`.                                                          |
 | `src/pages/api/spotify.ts` | Now-playing endpoint for the Spotify API (unused by the pages for now).                                     |
+| `photos/`                  | Photograph originals. Large, and not committed.                                                             |
+| `public/images/`           | The web copies the site serves, generated from the originals. Committed.                                    |
+| `scripts/photos.mjs`       | Makes one from the other, and writes the photo index.                                                       |
 
 ## Photographs
 
-Drop photographs into `public/images/`. The next `npm run dev` or `npm run build` indexes them into
-`src/content/photos.generated.json` (do not edit by hand) and generates `public/og/home.jpg` for link previews.
+Drop originals into `photos/`. The next `npm run dev` or `npm run build` converts whatever is new or changed
+into a web copy in `public/images/`: at most 2560px on the long edge, WebP, and with the metadata stripped. It
+then rewrites the photo index, `src/content/photos.generated.json` (do not edit it by hand), and the link-preview
+image, `public/og/home.jpg`.
+
+The originals are large, so they are left out of git, and the copies are committed instead. A fresh clone has no
+originals and needs none: it builds from the copies.
 
 - The gallery shows the **newest first**.
 - Frames are **never cropped**. Landscape frames span two columns; frames with an unusual aspect ratio get a grid of their own.
