@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { identity } from 'content/identity';
+import { Logo } from 'components/logo';
 
 const links = [
   { href: '/developer', label: 'Developer' },
@@ -16,7 +17,8 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="container site-header__inner">
         <Link href="/" className="site-header__brand">
-          {identity.name}
+          <Logo part="monogram" play="load" seconds={1.4} className="site-header__mark" />
+          <span>{identity.name}</span>
         </Link>
         <nav className="site-header__nav" aria-label="Primary">
           {links.map((link) => (

@@ -8,6 +8,7 @@
     "build": "next build",
     "prebuild": "node scripts/photos.mjs",
     "photos": "node scripts/photos.mjs --force",
+    "logo": "node scripts/logo.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
@@ -18,16 +19,17 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@tailwindcss/typography": "^0.5.20",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@typescript/native": "npm:typescript@7.0.2",
+    "autoprefixer": "^10.7.1",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
-    "@tailwindcss/postcss": "^4.3.5",
-    "@tailwindcss/typography": "^0.5.20",
-    "autoprefixer": "^10.7.1",
     "exifreader": "^4.57.0",
+    "imagetracerjs": "^1.2.6",
     "postcss": "^8.5.34",
     "prettier": "^3.10.1",
     "sharp": "^0.35.6",
