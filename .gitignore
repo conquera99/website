@@ -24,6 +24,9 @@
 # production
 /build
 
+# state of the Mimosa security plugin
+/.mimosa/
+
 # misc
 .DS_Store
 *.pem
