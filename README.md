@@ -28,7 +28,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | `src/content/site.ts`      | All copy: social links, featured frames, stack and projects. Edit your content here.                        |
 | `src/content/identity.ts`  | Name, role and location. Safe to import from client components.                                             |
 | `src/styles/globals.css`   | The design system: colour tokens (light and dark), typography, motion and layout. Read the notes on motion. |
-| `src/components/`          | Header, footer, the animated calligraphic logo, the photograph primitive, the gallery and its lightbox, and the 3D lens on the home page. |
+| `src/components/`          | Header, footer, the animated calligraphic logo, the photograph primitive, and the gallery and its lightbox. |
 | `src/app/`                 | The three pages: `/`, `/developer`, `/photograph`.                                                          |
 | `src/pages/api/spotify.ts` | Now-playing endpoint for the Spotify API (unused by the pages for now).                                     |
 | `photos/`                  | Photograph originals. Large, and not committed.                                                             |
@@ -55,11 +55,6 @@ originals and needs none: it builds from the copies.
 Animations only ever change `transform`, `opacity` or `clip-path`. The largest elements of the first screen are
 revealed by a curtain or an overlay rather than faded or moved, because Chrome does not count such elements as
 painted (the LCP metric) until their animation ends. `prefers-reduced-motion` turns all of it off.
-
-The 3D lens on the home page (`src/components/lens.tsx`) is CSS transforms only — no 3D library. Its nine iris
-blades tile the disc exactly at every aperture, which the comments in that file explain how to keep true. It sits
-below the first screen, runs on the compositor alone, and pauses itself whenever it is out of view. The photograph
-seen through it is the blurred placeholder of `home.lens` in `src/content/site.ts`, so it costs no extra request.
 
 ## TypeScript
 
