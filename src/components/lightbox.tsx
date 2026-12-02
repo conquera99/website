@@ -1,8 +1,9 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, type TouchEvent } from 'react';
+import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { BlurHash } from 'components/blurhash';
 import { Chevron, Close } from 'components/icons';
 import { fittedSizes, type Photo } from 'lib/photos';
 
@@ -119,20 +120,7 @@ export function Lightbox({ photos, index, alt, morphed, onNavigate, onClose }: L
       </button>
 
       <div className="lightbox__stage">
-        <div
-          key={photo.id}
-          className="lightbox__frame"
-          style={{ viewTransitionName: `photo-${photo.id}` }}
-        >
-          <Image
-            src={photo.src}
-            alt={alt}
-            fill
-            priority
-            sizes={fittedSizes(photo)}
-            style={{ objectFit: 'contain' }}
-          />
-        </div>
+        <LightboxFrame key={photo.id} photo={photo} alt={alt} />
       </div>
 
       <div className="lightbox__bar">
@@ -180,5 +168,33 @@ export function Lightbox({ photos, index, alt, morphed, onNavigate, onClose }: L
       </div>
     </div>,
     document.body,
+  );
+}
+
+function LightboxFrame({ photo, alt }: { photo: Photo; alt: string }) {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <div className="lightbox__frame" style={{ viewTransitionName: `photo-${photo.id}` }}>
+      {!loaded ? (
+        <BlurHash
+          hash={photo.blurhash}
+          width={photo.width}
+          height={photo.height}
+          className="lightbox__blur"
+        />
+      ) : null}
+      <Image
+        src={photo.src}
+        alt={alt}
+        fill
+        priority
+        sizes={fittedSizes(photo)}
+        style={{ objectFit: 'contain' }}
+        onLoad={(event) => {
+          if (event.currentTarget.naturalWidth > 0) setLoaded(true);
+        }}
+      />
+    </div>
   );
 }

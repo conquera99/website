@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import { useState, type AnimationEvent, type CSSProperties } from 'react';
+import { BlurHash } from 'components/blurhash';
 import type { Photo } from 'lib/photos';
 
 type PhotoImageProps = {
@@ -14,10 +15,10 @@ type PhotoImageProps = {
   thumbnail?: boolean;
 };
 
-// A photograph with its space reserved (no layout shift) and a tiny blurred
-// placeholder over it. The placeholder fades out once the photograph has
-// loaded; the photograph itself is never faded or moved, so the browser can
-// count it as painted as soon as it arrives.
+// A photograph with its space reserved (no layout shift) and a BlurHash canvas
+// over it. The BlurHash fades out once the photograph has loaded; the
+// photograph itself is never faded or moved, so the browser can count it as
+// painted as soon as it arrives.
 export function PhotoImage({
   photo,
   alt,
@@ -40,13 +41,16 @@ export function PhotoImage({
       className={`photo${className ? ` ${className}` : ''}`}
       data-state={state}
       onAnimationEnd={onPlaceholderGone}
-      style={
-        {
-          '--blur': `url("${photo.blur}")`,
-          aspectRatio: `${photo.width} / ${photo.height}`,
-        } as CSSProperties
-      }
+      style={{ aspectRatio: `${photo.width} / ${photo.height}` } as CSSProperties}
     >
+      {state !== 'settled' ? (
+        <BlurHash
+          hash={photo.blurhash}
+          width={photo.width}
+          height={photo.height}
+          className="photo__blur"
+        />
+      ) : null}
       <Image
         src={photo.src}
         alt={alt}
@@ -54,7 +58,9 @@ export function PhotoImage({
         sizes={sizes}
         quality={thumbnail ? 65 : 75}
         priority={priority}
-        onLoad={() => setState('loaded')}
+        onLoad={(event) => {
+          if (event.currentTarget.naturalWidth > 0) setState('loaded');
+        }}
       />
     </div>
   );

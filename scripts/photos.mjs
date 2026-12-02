@@ -19,6 +19,7 @@
 import { mkdir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { encode } from 'blurhash';
 import exifreader from 'exifreader';
 import sharp from 'sharp';
 
@@ -38,7 +39,7 @@ const PREVIEW_PHOTO = { id: 'DSCF3085-2', width: 1200, height: 630, position: 's
 
 // Bump when the copies or the index change in shape, so work done by an older
 // version of this script is redone.
-const VERSION = 2;
+const VERSION = 3;
 
 const BRANDS = { FUJIFILM: 'Fujifilm', NIKON: 'Nikon', CANON: 'Canon', SONY: 'Sony' };
 
@@ -146,15 +147,30 @@ const convert = (photo) =>
     .toFile(outputFile(photo.name));
 
 async function describe(photo, size, original) {
-  // A ~10px thumbnail is enough for the blurred placeholder and costs ~100 bytes.
-  const blurWidth = size.width >= size.height ? 12 : 8;
-  const blur = await sharp(original, { failOn: 'none' })
+  // Compact BlurHash (~30 chars) decoded client-side onto a small canvas while
+  // the photograph loads.
+  const longEdge = 32;
+  const hashWidth =
+    size.width >= size.height
+      ? longEdge
+      : Math.max(8, Math.round((longEdge * size.width) / size.height));
+  const hashHeight =
+    size.height >= size.width
+      ? longEdge
+      : Math.max(8, Math.round((longEdge * size.height) / size.width));
+  const { data, info } = await sharp(original, { failOn: 'none' })
     .rotate()
-    .resize(blurWidth, Math.max(1, Math.round((blurWidth * size.height) / size.width)), {
-      fit: 'fill',
-    })
-    .webp({ quality: 20 })
-    .toBuffer();
+    .resize(hashWidth, hashHeight, { fit: 'fill' })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const blurhash = encode(
+    new Uint8ClampedArray(data),
+    info.width,
+    info.height,
+    size.width >= size.height ? 4 : 3,
+    size.height >= size.width ? 4 : 3,
+  );
 
   const stem = path.posix.basename(photo.name).replace(/\.[^.]+$/, '');
   return {
@@ -162,7 +178,7 @@ async function describe(photo, size, original) {
     src: encodeURI(`/images/${outputName(photo.name)}`),
     width: size.width,
     height: size.height,
-    blur: `data:image/webp;base64,${blur.toString('base64')}`,
+    blurhash,
     ...readExif(original, photo.name),
     // How to tell whether this copy is still up to date.
     original: { name: photo.name, size: photo.size, modified: photo.modified },

@@ -41,8 +41,8 @@ Open [http://localhost:3000](http://localhost:3000).
 
 Drop originals into `photos/`. The next `npm run dev` or `npm run build` converts whatever is new or changed
 into a web copy in `public/images/`: at most 2560px on the long edge, WebP, and with the metadata stripped. It
-then rewrites the photo index, `src/content/photos.generated.json` (do not edit it by hand), and the link-preview
-image, `public/og/home.jpg`.
+then rewrites the photo index, `src/content/photos.generated.json` (dimensions, BlurHash placeholders and EXIF —
+do not edit it by hand), and the link-preview image, `public/og/home.jpg`.
 
 The originals are large, so they are left out of git, and the copies are committed instead. A fresh clone has no
 originals and needs none: it builds from the copies.
