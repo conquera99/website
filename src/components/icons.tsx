@@ -48,3 +48,37 @@ export function Close() {
     </Stroke>
   );
 }
+
+export function Sun() {
+  return (
+    <Stroke>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7" />
+    </Stroke>
+  );
+}
+
+export function Monitor() {
+  return (
+    <Stroke>
+      <rect x="3" y="4.5" width="18" height="12.5" rx="1.5" />
+      <path d="M9 20.5h6M12 17v3.5" />
+    </Stroke>
+  );
+}
+
+export function Moon() {
+  return (
+    <Stroke>
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+    </Stroke>
+  );
+}
+
+export function Check() {
+  return (
+    <Stroke>
+      <path d="M5.5 12.5l4 4 9-9" />
+    </Stroke>
+  );
+}

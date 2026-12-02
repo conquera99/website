@@ -3,8 +3,12 @@
 
 /* ---------------------------------------------------------------------------
    Tokens
-   The palette follows the visitor's system theme. `color-scheme` lets the
-   browser paint scrollbars and controls to match.
+   The palette follows the visitor's system theme until they choose another,
+   which `lib/theme.ts` marks as `data-theme` on <html>. Each colour is given
+   for light and dark, and `color-scheme` picks the side to use: the system's
+   or the chosen theme's. It also lets the browser paint scrollbars and
+   controls to match. Lightning CSS, in the build, rewrites `light-dark()`
+   into custom properties for the browsers without it, before Safari 17.5.
 --------------------------------------------------------------------------- */
 
 @theme inline {
@@ -24,11 +28,11 @@
 :root {
   color-scheme: light dark;
 
-  --bg: #f5f4f1;
-  --fg: #15161a;
-  --muted: #5d626a;
-  --line: rgb(21 22 26 / 0.14);
-  --surface: #e7e5e0;
+  --bg: light-dark(#f5f4f1, #0b0c0e);
+  --fg: light-dark(#15161a, #ededee);
+  --muted: light-dark(#5d626a, #91969e);
+  --line: light-dark(rgb(21 22 26 / 0.14), rgb(237 237 238 / 0.13));
+  --surface: light-dark(#e7e5e0, #17181c);
 
   /* The lightbox is always dark so the photograph carries the colour. */
   --scrim: rgb(8 9 11 / 0.96);
@@ -43,14 +47,12 @@
   --easing-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b0c0e;
-    --fg: #ededee;
-    --muted: #91969e;
-    --line: rgb(237 237 238 / 0.13);
-    --surface: #17181c;
-  }
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 @layer base {
@@ -353,6 +355,7 @@
 
   .site-header__inner {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     min-height: 3.5rem;
@@ -403,10 +406,21 @@
     flex-shrink: 0;
   }
 
+  /* On a screen too narrow for all of it, the links and the theme switch wrap
+     under the brand, to the right still. */
+  .site-header__aside {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin-inline-start: auto;
+    /* So that the icon of the switch ends where the text of the links does. */
+    margin-inline-end: -0.75rem;
+  }
+
   .site-header__nav {
     display: flex;
     gap: 1.25rem;
-    margin-inline: -0.75rem;
+    margin-inline-start: -0.75rem;
   }
 
   .site-header__link {
@@ -435,6 +449,100 @@
     margin-right: 0.5rem;
     border-radius: 50%;
     background: currentColor;
+  }
+
+  /* Closer together, the brand, the links and the switch still fit a narrow
+     phone on one line. */
+  @media (max-width: 399px) {
+    .site-header__aside,
+    .site-header__nav {
+      gap: 0.5rem;
+    }
+
+    .site-header__link {
+      padding-inline: 0.5rem;
+    }
+  }
+
+  /* A theme switch: a button that shows the theme in effect, and a menu of
+     the three. Which of its icons is shown follows `data-theme` on <html>, so
+     that it is right from the first paint, before the switch can mount. */
+  .theme-switch {
+    position: relative;
+  }
+
+  .theme-switch__button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    color: var(--muted);
+    transition: color 0.3s ease;
+  }
+
+  .theme-switch__button[aria-expanded='true'] {
+    color: var(--fg);
+  }
+
+  .theme-switch__icon {
+    display: none;
+  }
+
+  html[data-theme='light'] .theme-switch__icon--light,
+  html:not([data-theme]) .theme-switch__icon--system,
+  html[data-theme='dark'] .theme-switch__icon--dark {
+    display: block;
+  }
+
+  .theme-switch__icon svg,
+  .theme-switch__option svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* Under the line of the header, ending where its contents do. */
+  .theme-switch__menu {
+    position: absolute;
+    top: calc(100% + 1rem);
+    right: 0.75rem;
+    z-index: 1;
+    display: grid;
+    min-width: 10rem;
+    padding: 0.35rem;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 1rem 2rem rgb(0 0 0 / 0.14);
+  }
+
+  .theme-switch__option {
+    display: grid;
+    grid-template-columns: 1.25rem 1fr 1.25rem;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.5rem;
+    padding-inline: 0.65rem;
+    font-size: 0.95rem;
+    color: var(--muted);
+    text-align: left;
+    transition:
+      color 0.3s ease,
+      background-color 0.3s ease;
+  }
+
+  .theme-switch__option[aria-checked='true'] {
+    color: var(--fg);
+  }
+
+  @media (hover: hover) {
+    .theme-switch__button:hover,
+    .theme-switch__option:hover {
+      color: var(--fg);
+    }
+
+    .theme-switch__option:hover {
+      background: var(--surface);
+    }
   }
 
   .site-footer {

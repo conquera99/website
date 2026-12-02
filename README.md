@@ -28,6 +28,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | `src/content/site.ts`      | All copy: social links, featured frames, stack and projects. Edit your content here.                        |
 | `src/content/identity.ts`  | Name, role and location. Safe to import from client components.                                             |
 | `src/styles/globals.css`   | The design system: colour tokens (light and dark), typography, motion and layout. Read the notes on motion. |
+| `src/lib/theme.ts`         | The theme in effect: light, dark or the system's, with the choice kept in local storage.                    |
 | `src/components/`          | Header, footer, the animated calligraphic logo, the photograph primitive, and the gallery and its lightbox. |
 | `src/app/`                 | The three pages: `/`, `/developer`, `/photograph`.                                                          |
 | `src/pages/api/spotify.ts` | Now-playing endpoint for the Spotify API (unused by the pages for now).                                     |
