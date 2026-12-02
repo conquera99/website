@@ -14,8 +14,18 @@
 /.next/
 /out/
 
+# photograph originals; the site serves the copies that scripts/photos.mjs
+# puts in public/images
+/photos/
+
+# link-preview image, generated from the photographs by scripts/photos.mjs
+/public/og/
+
 # production
 /build
+
+# state of the Mimosa security plugin
+/.mimosa/
 
 # misc
 .DS_Store

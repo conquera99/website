@@ -1,27 +1,1175 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
 
-body {
-  @apply bg-slate-100;
-  @apply text-gray-900;
+/* ---------------------------------------------------------------------------
+   Tokens
+   The palette follows the visitor's system theme until they choose another,
+   which `lib/theme.ts` marks as `data-theme` on <html>. Each colour is given
+   for light and dark, and `color-scheme` picks the side to use: the system's
+   or the chosen theme's. It also lets the browser paint scrollbars and
+   controls to match. Lightning CSS, in the build, rewrites `light-dark()`
+   into custom properties for the browsers without it, before Safari 17.5.
+--------------------------------------------------------------------------- */
 
-  @apply dark:bg-black;
-  @apply dark:text-white;
+@theme inline {
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
+
+  --ease-out: var(--easing-out);
+  --ease-out-expo: var(--easing-out-expo);
 }
 
-.icon .social-svg {
-  @apply hover:opacity-50;
-  @apply hover:transition-all;
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#f5f4f1, #0b0c0e);
+  --fg: light-dark(#15161a, #ededee);
+  --muted: light-dark(#5d626a, #91969e);
+  --line: light-dark(rgb(21 22 26 / 0.14), rgb(237 237 238 / 0.13));
+  --surface: light-dark(#e7e5e0, #17181c);
+
+  /* The lightbox is always dark so the photograph carries the colour. */
+  --scrim: rgb(8 9 11 / 0.96);
+  --on-scrim: #ededee;
+
+  --container: 78rem;
+  --gutter: clamp(1.25rem, 5vw, 3rem);
+  --section: clamp(4.5rem, 14vw, 10rem);
+  --radius: 2px;
+
+  --easing-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --easing-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Hide scrollbar for Chrome, Safari and Opera */
-.hide-scroll::-webkit-scrollbar {
-  display: none;
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
-/* Hide scrollbar for IE, Edge and Firefox */
-.hide-scroll {
-  -ms-overflow-style: none; /* IE and Edge */
-  scrollbar-width: none; /* Firefox */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* Keeps the layout still when the lightbox hides the scrollbar. */
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: var(--fg);
+    color: var(--bg);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 3px;
+    border-radius: var(--radius);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Typography & layout primitives
+--------------------------------------------------------------------------- */
+
+@layer components {
+  .container {
+    width: 100%;
+    max-width: var(--container);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  .label {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .display {
+    font-size: clamp(3rem, 11vw, 8.5rem);
+    font-weight: 300;
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  .title {
+    font-size: clamp(2.75rem, 8vw, 5.75rem);
+    font-weight: 300;
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  .heading {
+    font-size: clamp(1.5rem, 3.5vw, 2.25rem);
+    font-weight: 300;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .lede {
+    max-width: 34ch;
+    font-size: clamp(1.25rem, 3vw, 1.75rem);
+    font-weight: 300;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+  }
+
+  .muted {
+    color: var(--muted);
+  }
+
+  h2.label {
+    margin-block-end: 1.25rem;
+  }
+
+  .section {
+    padding-block: var(--section);
+  }
+
+  .section__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .section__lede {
+    display: grid;
+    gap: 0.35rem;
+    margin-block-end: 1.25rem;
+  }
+
+  .section__lede > .label {
+    margin-block-end: 0;
+  }
+
+  .section__more {
+    margin-top: 1.5rem;
+  }
+
+  /* The grid runs to the bottom of the page, so only space above it. */
+  .gallery-wrap {
+    padding-bottom: var(--section);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Motion
+   Three rules shape everything here.
+
+   1. Animate only `transform`, `opacity` and `clip-path`, so nothing holds up
+      scrolling.
+   2. The largest elements of the first screen — the hero photograph, titles,
+      ledes — are never faded or moved. Chrome does not count an element as
+      painted (the LCP metric) while it has an opacity or transform animation
+      of its own, and never counts an image inside a transformed wrapper. They
+      are revealed by a curtain (`clip-path`) or by a layer on top instead.
+   3. Nothing fades in the page as a whole. Whatever is painted under an
+      ancestor at opacity 0 is skipped by the same metric until it is
+      repainted, which only happens when that animation ends.
+--------------------------------------------------------------------------- */
+
+/* A curtain lifting from the top edge. The negative insets keep ascenders
+   and descenders inside the mask. */
+@keyframes wipe {
+  from {
+    clip-path: inset(-0.2em 0 100% 0);
+  }
+  to {
+    clip-path: inset(-0.2em 0 -0.2em 0);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The curtain opens downwards over the hero photograph, which itself never moves. */
+@keyframes unveil {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Once a photograph has loaded, its blurred placeholder fades out on top. */
+@keyframes placeholder-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Calligraphic pen mask: holds hidden through its delay, then writes along the path. */
+@keyframes logo-write {
+  0% {
+    stroke-dashoffset: 1.05;
+    stroke-opacity: 0;
+  }
+  0.01% {
+    stroke-opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    stroke-opacity: 1;
+  }
+}
+
+@layer components {
+  /* For small print only — never for a title or a lede. Entrance animations
+     fill `backwards` only: a transform left filling forwards would become the
+     containing block for anything `position: fixed` inside. */
+  .fade-up {
+    animation: fade-up 0.9s var(--easing-out) backwards;
+    animation-delay: calc(var(--i, 0) * 120ms);
+  }
+
+  /* For titles and ledes: the text stays still and a curtain lifts off it. */
+  .wipe {
+    display: block;
+    animation: wipe 1s var(--easing-out-expo) backwards;
+    animation-delay: calc(var(--i, 0) * 110ms);
+  }
+
+  .unveil {
+    animation: unveil 1.3s var(--easing-out-expo) 0.15s backwards;
+  }
+
+  /* Raised into view by an IntersectionObserver once it scrolls in. */
+  [data-reveal='pending'] {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+  }
+
+  [data-reveal='in'] {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.9s var(--easing-out) var(--delay, 0ms),
+      transform 0.9s var(--easing-out) var(--delay, 0ms);
+  }
+
+  /* With `.stagger` the wrapper stays put and its children take turns. */
+  .stagger[data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .stagger[data-reveal='pending'] > * {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+  }
+
+  .stagger[data-reveal='in'] > * {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.8s var(--easing-out) calc(var(--delay, 0ms) + var(--i, 0) * 80ms),
+      transform 0.8s var(--easing-out) calc(var(--delay, 0ms) + var(--i, 0) * 80ms);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .logo[data-armed] .logo__run {
+    stroke-dashoffset: 0;
+    stroke-opacity: 1;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Header & footer
+--------------------------------------------------------------------------- */
+
+@layer components {
+  .skip-link {
+    position: fixed;
+    top: -100%;
+    left: var(--gutter);
+    z-index: 100;
+    padding: 0.6rem 1rem;
+    background: var(--fg);
+    color: var(--bg);
+    border-radius: var(--radius);
+    text-decoration: none;
+  }
+
+  .skip-link:focus {
+    top: 0.5rem;
+  }
+
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .site-header__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 3.5rem;
+  }
+
+  .logo {
+    display: block;
+    overflow: visible;
+    color: inherit;
+  }
+
+  .logo__ink path {
+    fill: currentColor;
+  }
+
+  .logo__pen path {
+    fill: none;
+    stroke: #fff;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1.05;
+  }
+
+  .logo[data-armed] .logo__run {
+    stroke-dashoffset: 1.05;
+    stroke-opacity: 0;
+  }
+
+  .logo[data-play] .logo__run {
+    animation: logo-write max(1ms, (var(--to) - var(--from)) * var(--logo-seconds, 2.9s)) linear
+      calc(var(--from) * var(--logo-seconds, 2.9s)) both;
+  }
+
+  .site-header__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2.75rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .site-header__mark {
+    height: 1.65rem;
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  /* On a screen too narrow for all of it, the links and the theme switch wrap
+     under the brand, to the right still. */
+  .site-header__aside {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin-inline-start: auto;
+    /* So that the icon of the switch ends where the text of the links does. */
+    margin-inline-end: -0.75rem;
+  }
+
+  .site-header__nav {
+    display: flex;
+    gap: 1.25rem;
+    margin-inline-start: -0.75rem;
+  }
+
+  .site-header__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    font-size: 0.95rem;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.3s ease;
+  }
+
+  .site-header__link:hover {
+    color: var(--fg);
+  }
+
+  .site-header__link[aria-current='page'] {
+    color: var(--fg);
+  }
+
+  .site-header__link[aria-current='page']::before {
+    content: '';
+    width: 4px;
+    height: 4px;
+    margin-right: 0.5rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* Closer together, the brand, the links and the switch still fit a narrow
+     phone on one line. */
+  @media (max-width: 399px) {
+    .site-header__aside,
+    .site-header__nav {
+      gap: 0.5rem;
+    }
+
+    .site-header__link {
+      padding-inline: 0.5rem;
+    }
+  }
+
+  /* A theme switch: a button that shows the theme in effect, and a menu of
+     the three. Which of its icons is shown follows `data-theme` on <html>, so
+     that it is right from the first paint, before the switch can mount. */
+  .theme-switch {
+    position: relative;
+  }
+
+  .theme-switch__button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    color: var(--muted);
+    transition: color 0.3s ease;
+  }
+
+  .theme-switch__button[aria-expanded='true'] {
+    color: var(--fg);
+  }
+
+  .theme-switch__icon {
+    display: none;
+  }
+
+  html[data-theme='light'] .theme-switch__icon--light,
+  html:not([data-theme]) .theme-switch__icon--system,
+  html[data-theme='dark'] .theme-switch__icon--dark {
+    display: block;
+  }
+
+  .theme-switch__icon svg,
+  .theme-switch__option svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* Under the line of the header, ending where its contents do. */
+  .theme-switch__menu {
+    position: absolute;
+    top: calc(100% + 1rem);
+    right: 0.75rem;
+    z-index: 1;
+    display: grid;
+    min-width: 10rem;
+    padding: 0.35rem;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 1rem 2rem rgb(0 0 0 / 0.14);
+  }
+
+  .theme-switch__option {
+    display: grid;
+    grid-template-columns: 1.25rem 1fr 1.25rem;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.5rem;
+    padding-inline: 0.65rem;
+    font-size: 0.95rem;
+    color: var(--muted);
+    text-align: left;
+    transition:
+      color 0.3s ease,
+      background-color 0.3s ease;
+  }
+
+  .theme-switch__option[aria-checked='true'] {
+    color: var(--fg);
+  }
+
+  @media (hover: hover) {
+    .theme-switch__button:hover,
+    .theme-switch__option:hover {
+      color: var(--fg);
+    }
+
+    .theme-switch__option:hover {
+      background: var(--surface);
+    }
+  }
+
+  .site-footer {
+    border-top: 1px solid var(--line);
+    padding-block: 2.5rem 3rem;
+  }
+
+  .site-footer__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem 2rem;
+  }
+
+  .site-footer__logo {
+    height: clamp(6rem, 11vw, 7.5rem);
+    width: auto;
+    flex-shrink: 0;
+  }
+
+  .site-footer__aside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.75rem;
+    margin-inline-start: auto;
+  }
+
+  .socials {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    margin-inline-end: -0.75rem;
+  }
+
+  .socials a {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    color: var(--muted);
+    border-radius: var(--radius);
+    transition:
+      color 0.3s ease,
+      transform 0.4s var(--easing-out);
+  }
+
+  .socials svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .site-footer__meta {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-align: right;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  @media (hover: hover) {
+    .socials a:hover {
+      color: var(--fg);
+      transform: translateY(-2px);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Hero
+--------------------------------------------------------------------------- */
+
+@layer components {
+  .hero {
+    display: grid;
+    gap: 1.25rem;
+    padding-block: clamp(2rem, 6vw, 4rem) var(--section);
+  }
+
+  .hero__photo {
+    width: min(100%, calc(70vh * 2 / 3));
+    width: min(100%, calc(70svh * 2 / 3));
+    margin-top: clamp(1rem, 4vw, 2rem);
+    border-radius: var(--radius);
+  }
+
+  .hero__intro {
+    max-width: 44ch;
+    margin-top: clamp(1rem, 4vw, 2rem);
+    font-size: 1.0625rem;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  @media (min-width: 768px) {
+    .hero {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      grid-template-areas:
+        'label photo'
+        'title photo'
+        'lede  photo'
+        'intro photo';
+      align-items: start;
+      column-gap: clamp(2rem, 6vw, 6rem);
+    }
+
+    .hero__label {
+      grid-area: label;
+    }
+
+    .hero__title {
+      grid-area: title;
+    }
+
+    .hero__lede {
+      grid-area: lede;
+    }
+
+    .hero__photo {
+      grid-area: photo;
+      justify-self: end;
+      width: min(100%, calc(78vh * 2 / 3));
+      width: min(100%, calc(78svh * 2 / 3));
+      margin-top: 0;
+    }
+
+    .hero__intro {
+      grid-area: intro;
+      margin-top: 0;
+    }
+  }
+
+  /* The inner pages open on a title that runs the full width. */
+  .intro {
+    display: grid;
+    gap: 1.25rem;
+    padding-block: clamp(2rem, 6vw, 4rem);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Index rows (the two doorways)
+--------------------------------------------------------------------------- */
+
+@layer components {
+  .rows > :last-child .row {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'index arrow'
+      'title arrow'
+      'meta  arrow';
+    align-items: center;
+    column-gap: 1rem;
+    row-gap: 0.35rem;
+    padding-block: clamp(1.25rem, 4vw, 2rem);
+    border-top: 1px solid var(--line);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .row__index {
+    grid-area: index;
+  }
+
+  .row__title {
+    grid-area: title;
+    font-size: clamp(1.75rem, 5vw, 3rem);
+    font-weight: 300;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  .row__meta {
+    grid-area: meta;
+    max-width: 44ch;
+    color: var(--muted);
+  }
+
+  .row__arrow {
+    grid-area: arrow;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    transition:
+      transform 0.5s var(--easing-out),
+      background-color 0.4s ease,
+      color 0.4s ease,
+      border-color 0.4s ease;
+  }
+
+  @media (min-width: 768px) {
+    .row {
+      grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+      grid-template-areas:
+        'index title arrow'
+        'index meta  arrow';
+      align-items: start;
+    }
+  }
+
+  @media (hover: hover) {
+    .row:hover .row__arrow {
+      transform: translateX(6px);
+      background: var(--fg);
+      border-color: var(--fg);
+      color: var(--bg);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Text link with an underline that sweeps in
+--------------------------------------------------------------------------- */
+
+@layer components {
+  .link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .link::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0.35rem;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.5s var(--easing-out);
+  }
+
+  .link svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    transition: transform 0.5s var(--easing-out);
+  }
+
+  .link:hover::after,
+  .link:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  .link:hover svg {
+    transform: translateX(4px);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Photographs
+--------------------------------------------------------------------------- */
+
+@layer components {
+  /* The BlurHash canvas sits ON TOP of the photograph and fades away once it
+     has loaded. The photograph itself is never transparent, so the browser
+     counts it as painted the moment it arrives. */
+  .photo {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .photo__blur {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  .photo[data-state='loaded'] .photo__blur {
+    animation: placeholder-out 0.6s ease-out forwards;
+  }
+
+  .photo > img {
+    transition: opacity 0.4s var(--easing-out);
+  }
+
+  /* Home: a swipeable strip of frames that runs edge to edge. Landscape
+     frames sit centred, like slides on a light table. */
+  .strip {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.75rem, 2vw, 1.25rem);
+    padding-block: 0.25rem;
+    padding-inline: max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter)));
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter)));
+    scrollbar-width: none;
+  }
+
+  .strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .strip > li {
+    flex: 0 0 auto;
+    width: min(72vw, 340px);
+    scroll-snap-align: start;
+  }
+
+  .strip .photo {
+    transition: transform 0.8s var(--easing-out);
+  }
+
+  @media (hover: hover) {
+    .strip a:hover .photo {
+      transform: scale(0.98);
+    }
+  }
+
+  /* Gallery: uncropped frames on a 2 / 3 / 4 column grid. Landscape frames
+     span two columns so they are never cropped to portrait; where one shares
+     a row with taller frames it stretches by only a few percent. */
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+    gap: clamp(0.5rem, 1.6vw, 1rem);
+  }
+
+  .tile {
+    display: block;
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: inherit;
+    cursor: zoom-in;
+  }
+
+  /* Pinned to the tile on both axes: when a tile is stretched to its row's
+     height the photograph is cropped a little instead of spilling sideways. */
+  .tile .photo {
+    width: 100%;
+    height: 100%;
+  }
+
+  .tile:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .tile--wide {
+    grid-column: span 2;
+  }
+
+  /* Keeps the photographer's mark, which sits near the bottom of each frame. */
+  .tile--wide img,
+  .tile--wide .photo__blur {
+    object-position: 50% 30%;
+  }
+
+  /* One grid per aspect ratio, stacked. */
+  .gallery-stack {
+    display: grid;
+    gap: clamp(0.5rem, 1.6vw, 1rem);
+  }
+
+  @media (min-width: 640px) {
+    .gallery {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .gallery {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @media (hover: hover) {
+    .tile:hover .photo > img {
+      opacity: 0.88;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Lightbox
+--------------------------------------------------------------------------- */
+
+@layer components {
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    background: var(--scrim);
+    color: var(--on-scrim);
+    overscroll-behavior: contain;
+    animation: lightbox-in 0.35s ease-out backwards;
+  }
+
+  /* A native view transition is already animating the open or close. */
+  .lightbox[data-morphed] {
+    animation: none;
+  }
+
+  .lightbox__stage {
+    position: relative;
+    padding: 0.5rem;
+  }
+
+  .lightbox__frame {
+    position: absolute;
+    inset: 0.5rem;
+    animation: lightbox-zoom 0.45s var(--easing-out-expo) backwards;
+  }
+
+  .lightbox__blur {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+
+  .lightbox__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
+      max(1rem, env(safe-area-inset-left));
+  }
+
+  .lightbox__meta {
+    min-width: 0;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    color: rgb(237 237 238 / 0.72);
+    text-wrap: pretty;
+  }
+
+  .lightbox__count {
+    font-size: 0.875rem;
+    letter-spacing: 0.14em;
+    color: var(--on-scrim);
+  }
+
+  .lightbox__controls {
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+  }
+
+  .lightbox__button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.1);
+    color: var(--on-scrim);
+    cursor: pointer;
+    transition: background-color 0.25s ease;
+  }
+
+  .lightbox__button:hover {
+    background: rgb(255 255 255 / 0.22);
+  }
+
+  .lightbox__close {
+    position: absolute;
+    top: max(0.5rem, env(safe-area-inset-top));
+    right: max(1rem, env(safe-area-inset-right));
+    z-index: 1;
+  }
+
+  .lightbox__button svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lightbox-zoom {
+  from {
+    transform: scale(0.96);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* The clicked frame grows into the lightbox, then shrinks back on close. */
+::view-transition-group(*) {
+  animation-duration: 0.5s;
+  animation-timing-function: var(--easing-out-expo);
+}
+
+::view-transition-old(*),
+::view-transition-new(*) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation-duration: 0.5s;
+}
+
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.4s;
+}
+
+/* ---------------------------------------------------------------------------
+   Developer page
+--------------------------------------------------------------------------- */
+
+@layer components {
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+    padding-inline: 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .projects > :last-child .project {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .project {
+    display: grid;
+    gap: 0.5rem;
+    padding-block: clamp(1.5rem, 4vw, 2.5rem);
+    border-top: 1px solid var(--line);
+  }
+
+  .project__name {
+    font-size: clamp(1.5rem, 4vw, 2.25rem);
+    font-weight: 300;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .project__description {
+    max-width: 52ch;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  .project__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    margin-top: 0.25rem;
+  }
+
+  @media (min-width: 768px) {
+    .project {
+      grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+      grid-template-areas:
+        'index name    links'
+        'index details links';
+      align-items: start;
+      column-gap: 1rem;
+    }
+
+    .project__index {
+      grid-area: index;
+    }
+
+    .project__name {
+      grid-area: name;
+    }
+
+    .project__body {
+      grid-area: details;
+      display: grid;
+      gap: 0.75rem;
+      margin-top: 0.5rem;
+    }
+
+    .project__links {
+      grid-area: links;
+      flex-direction: column;
+      align-items: flex-end;
+      margin-top: 0;
+    }
+  }
 }
