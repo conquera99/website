@@ -17,7 +17,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | `npm run dev`             | Development server. Converts any new or changed photograph first.            |
 | `npm run build` / `start` | Production build and server. Also converts new or changed photographs first. |
 | `npm run photos`          | Reconverts every photograph from its original.                               |
-| `npm run logo`            | Regenerates the animated logo paths and standalone SVG from `public/logo.png`. |
+| `npm run logo`            | Regenerates the animated logo paths, the standalone SVG and the site icons from `public/logo.png`. |
 | `npm run lint`            | ESLint (flat config in `eslint.config.mjs`).                                 |
 | `npm run typecheck`       | TypeScript.                                                                  |
 
@@ -30,11 +30,11 @@ Open [http://localhost:3000](http://localhost:3000).
 | `src/styles/globals.css`   | The design system: colour tokens (light and dark), typography, motion and layout. Read the notes on motion. |
 | `src/lib/theme.ts`         | The theme in effect: light, dark or the system's, with the choice kept in local storage.                    |
 | `src/components/`          | Header, footer, the animated calligraphic logo, the photograph primitive, and the gallery and its lightbox. |
-| `src/app/`                 | The three pages: `/`, `/developer`, `/photograph`.                                                          |
+| `src/app/`                 | The three pages: `/`, `/developer`, `/photograph`, and the generated site icons.                            |
 | `src/pages/api/spotify.ts` | Now-playing endpoint for the Spotify API (unused by the pages for now).                                     |
 | `photos/`                  | Photograph originals. Large, and not committed.                                                             |
 | `public/images/`           | The web copies the site serves, generated from the originals. Committed.                                    |
-| `public/logo.png`          | Source calligraphy (`林运昇` / `JunTeng`); `scripts/logo.mjs` generates `src/components/logo-paths.generated.json` and `public/logo-animated.svg`. |
+| `public/logo.png`          | Source calligraphy (`林运昇` / `JunTeng`); `scripts/logo.mjs` generates `src/components/logo-paths.generated.json`, `public/logo-animated.svg` and the icons in `src/app/`. |
 | `scripts/photos.mjs`       | Makes one from the other, and writes the photo index.                                                       |
 
 ## Photographs
