@@ -2,7 +2,8 @@
 // Turns public/logo.png into what the animated logo is made of:
 //
 //   - the outline of the ink, as a vector path for each part of the mark;
-//   - for every stroke, the line along its centre, in the order it is written.
+//   - for every stroke, the line along its centre, in the order it is written;
+//   - the site icons: the monogram on a tile, as SVG, ICO and PNG.
 //
 // The outlines are the drawing. The centre lines are the pen: laid over the
 // drawing as a mask and uncovered in writing order, they let the ink appear
@@ -27,6 +28,10 @@ const SOURCE = path.join(root, 'public', 'logo.png');
 const TARGET = {
   paths: path.join(root, 'src', 'components', 'logo-paths.generated.json'),
   standalone: path.join(root, 'public', 'logo-animated.svg'),
+  // Served and linked by Next.js from where they are, by name.
+  icon: path.join(root, 'src', 'app', 'icon.svg'),
+  favicon: path.join(root, 'src', 'app', 'favicon.ico'),
+  appleIcon: path.join(root, 'src', 'app', 'apple-icon.png'),
 };
 const SCRATCH = path.join(os.tmpdir(), 'conquera99-logo');
 const inspect = process.argv.includes('--inspect');
@@ -70,6 +75,24 @@ const MONOGRAM = [
   // Final sweeping right na
   [[501, 813], [771, 981]],
 ];
+
+// The site icons are the monogram alone: the small characters and the
+// signature would be a few pixels wide on a tab. The logo is white ink on
+// nothing, which vanishes on a light browser theme, and a favicon cannot
+// follow the theme switch in the header. So the mark stands on a tile in the
+// colours of the light theme, which reads on any tab strip.
+const ICON = {
+  side: 64, // the tile is laid out on a square of this many units
+  ground: '#15161a', // --fg
+  ink: '#f5f4f1', // --bg
+  corner: 0.22, // of the side, for the tab icons
+  fill: { tab: 0.88, apple: 0.7 }, // of the side, how tall the mark stands
+  // Of the side, the stroke that draws the tab icons a little bold: at a
+  // few pixels, the thinner strokes of the brush would fade to grey.
+  bold: 1.6,
+  sizes: [16, 32, 48], // in the .ico, in pixels
+  apple: 180, // iOS draws its own rounded frame, so the apple icon is square
+};
 
 // The ink is traced at full resolution; its strokes are found at half, which
 // is plenty for lines down the middle of strokes.
@@ -679,6 +702,79 @@ function standalone(data) {
 `;
 }
 
+// ---------------------------------------------------------------- site icons
+
+// The monogram centred on a square tile, as tall as `fill` of the side and,
+// where `bold` is given, drawn with a stroke that wide around the ink. With
+// `size`, the drawing carries that width and height in pixels, to be rendered.
+function tile(data, { radius, fill, bold = 0, size }) {
+  const { box: [bx, by, bw, bh], outline } = data.parts.find((part) => part.id === 'monogram');
+  const { side, ground, ink } = ICON;
+  const scale = (side * fill) / bh;
+  const x = round((side - bw * scale) / 2 - bx * scale, 2);
+  const y = round((side * (1 - fill)) / 2 - by * scale, 2);
+  const pixels = size ? ` width="${size}" height="${size}"` : '';
+  const stroke = bold ? ` stroke="${ink}" stroke-width="${round(bold / scale, 1)}" stroke-linejoin="round"` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}"${pixels}><rect width="${side}" height="${side}" rx="${round(side * radius, 2)}" fill="${ground}"/><path transform="translate(${x} ${y}) scale(${round(scale, 4)})" d="${outline}" fill="${ink}"${stroke}/></svg>`;
+}
+
+// A line drawing, so it is drawn at the size it is needed, never scaled from
+// another.
+async function raster(svg, size) {
+  const { data, info } = await sharp(Buffer.from(svg)).png().toBuffer({ resolveWithObject: true });
+  if (info.width !== size || info.height !== size) throw new Error(`an icon came out ${info.width} by ${info.height} pixels, not ${size}`);
+  return data;
+}
+
+const tabTile = (data, size) => tile(data, { radius: ICON.corner, fill: ICON.fill.tab, bold: ICON.bold, size });
+
+const tabIcons = (data) =>
+  Promise.all(
+    ICON.sizes.map(async (size) => ({
+      size,
+      png: await raster(tabTile(data, size), size),
+    })),
+  );
+
+// A .ico of PNG images: a six-byte header, an entry of sixteen bytes per
+// image, then the images. Every browser of today reads PNG inside an .ico.
+function ico(images) {
+  const directory = Buffer.alloc(6 + 16 * images.length);
+  directory.writeUInt16LE(1, 2); // an icon, not a cursor
+  directory.writeUInt16LE(images.length, 4);
+  let offset = directory.length;
+  images.forEach(({ size, png }, i) => {
+    const entry = 6 + 16 * i;
+    directory.writeUInt8(size, entry);
+    directory.writeUInt8(size, entry + 1);
+    directory.writeUInt16LE(1, entry + 4); // one colour plane
+    directory.writeUInt16LE(32, entry + 6); // bits per pixel
+    directory.writeUInt32LE(png.length, entry + 8);
+    directory.writeUInt32LE(offset, entry + 12);
+    offset += png.length;
+  });
+  return Buffer.concat([directory, ...images.map((image) => image.png)]);
+}
+
+// Writes the site icons: the SVG for browsers that take it, the .ico for the
+// rest and for anything that looks for /favicon.ico without being told, and
+// the PNG that iOS puts on a home screen. Returns each file's size in bytes.
+async function writeIcons(data) {
+  const files = [
+    // With its own size in the file: some readers take an image that has only
+    // a viewBox as having none.
+    [TARGET.icon, Buffer.from(tabTile(data, ICON.side))],
+    [TARGET.favicon, ico(await tabIcons(data))],
+    [TARGET.appleIcon, await raster(tile(data, { radius: 0, fill: ICON.fill.apple, size: ICON.apple }), ICON.apple)],
+  ];
+  const sizes = {};
+  for (const [file, content] of files) {
+    await writeFile(file, content);
+    sizes[path.basename(file)] = content.length;
+  }
+  return sizes;
+}
+
 async function main() {
   const started = Date.now();
   const { box, ink } = await readInk();
@@ -740,7 +836,9 @@ async function main() {
 
   await writeFile(TARGET.paths, `${JSON.stringify(data)}\n`);
   await writeFile(TARGET.standalone, standalone(data));
+  const icons = await writeIcons(data);
   for (const note of notes) console.log(`logo: ${note}`);
+  console.log(`logo: icons — ${Object.entries(icons).map(([name, bytes]) => `${name} ${(bytes / 1024).toFixed(1)} KB`).join(', ')}`);
   console.log(
     `logo: ${parts.map((part) => `${part.id} ${strokes[part.id].length} strokes, ${part.strokes.length} lines`).join('; ')} — written in ${seconds} s, ${(JSON.stringify(data).length / 1024).toFixed(1)} KB, ${Date.now() - started} ms`,
   );
@@ -878,7 +976,36 @@ async function check(data, strokes, box, labels) {
     .composite(cells.map((input, i) => ({ input, left: i * (first.width + 8), top: 0 })))
     .png()
     .toFile(path.join(SCRATCH, 'frames.png'));
-  console.log(`written to ${SCRATCH}: strokes.png, frames.png`);
+
+  // The tab icons as a browser shows them: at eight times their pixels, first
+  // smoothed as the eye reads them and then as they are, each on a white tab,
+  // a pale strip and two dark strips.
+  const zoom = 8;
+  const gap = 16;
+  const icons = await tabIcons(data);
+  const bars = ['#ffffff', '#dee1e6', '#202124', '#2b2a33'];
+  const lefts = icons.map((_, i) => icons.slice(0, i).reduce((x, { size }) => x + size * zoom + gap, gap));
+  const row = lefts.at(-1) + icons.at(-1).size * zoom + gap;
+  const strips = [];
+  for (const kernel of ['lanczos3', 'nearest']) {
+    const column = [];
+    for (const bar of bars) {
+      const shown = await Promise.all(icons.map(({ size, png }) => sharp(png).resize(size * zoom, size * zoom, { kernel }).png().toBuffer()));
+      column.push(
+        await sharp({ create: { width: row, height: 48 * zoom, channels: 3, background: bar } })
+          .composite(shown.map((input, i) => ({ input, left: lefts[i], top: ((48 - icons[i].size) * zoom) / 2 })))
+          .png()
+          .toBuffer(),
+      );
+    }
+    strips.push(column);
+  }
+  const tall = 48 * zoom + 4;
+  await sharp({ create: { width: 2 * row + 4, height: bars.length * tall, channels: 3, background: '#808080' } })
+    .composite(strips.flatMap((column, c) => column.map((input, r) => ({ input, left: c * (row + 4), top: r * tall }))))
+    .png()
+    .toFile(path.join(SCRATCH, 'icons.png'));
+  console.log(`written to ${SCRATCH}: strokes.png, frames.png, icons.png`);
 }
 
 main().catch((error) => {
